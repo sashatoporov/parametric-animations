@@ -40,10 +40,18 @@ export class RibbedSphere {
             
             color: '#cce6ff',
             emissive: '#0a1a3a',
-            roughness: 0.2,
-            metalness: 0.1,
-            clearcoat: 0.9,
-            clearcoatRoughness: 0.15,
+            roughness: 0.1,    // Smoother surface
+            metalness: 0.05,
+            clearcoat: 1.0,    // Very high gloss
+            clearcoatRoughness: 0.0,
+            
+            // Jello/Metaplasma Properties
+            transmission: 0.85,  // Glass-like transparency
+            ior: 1.45,           // Refractive index of jello/glycerin
+            thickness: 2.5,      // Volume thickness for refraction
+            attenuationColor: '#7fffd4', // Color deep inside the jelly
+            attenuationDistance: 4.0,    // How far light travels inside
+            
             bgColor: '#dda2eb',
             keyLightIntensity: 2.0,
             fillLightIntensity: 2.5,
@@ -135,6 +143,11 @@ export class RibbedSphere {
                 metalness: this.params.metalness,
                 clearcoat: this.params.clearcoat,
                 clearcoatRoughness: this.params.clearcoatRoughness,
+                transmission: this.params.transmission,
+                ior: this.params.ior,
+                thickness: this.params.thickness,
+                attenuationColor: new THREE.Color(this.params.attenuationColor),
+                attenuationDistance: this.params.attenuationDistance,
                 side: THREE.DoubleSide
             });
 
@@ -203,6 +216,13 @@ export class RibbedSphere {
         matFolder.add(this.params, 'metalness', 0, 1).onChange(v => this.material.metalness = v);
         matFolder.add(this.params, 'clearcoat', 0, 1).onChange(v => this.material.clearcoat = v);
         matFolder.add(this.params, 'clearcoatRoughness', 0, 1).onChange(v => this.material.clearcoatRoughness = v);
+        
+        const jellyFolder = this.gui.addFolder('Jello / Metaplasma');
+        jellyFolder.add(this.params, 'transmission', 0, 1).name('Transparency').onChange(v => this.material.transmission = v);
+        jellyFolder.add(this.params, 'ior', 1.0, 2.33).name('Refractive Index').onChange(v => this.material.ior = v);
+        jellyFolder.add(this.params, 'thickness', 0, 10).name('Volume Thickness').onChange(v => this.material.thickness = v);
+        jellyFolder.addColor(this.params, 'attenuationColor').name('Internal Tint').onChange(v => this.material.attenuationColor.set(v));
+        jellyFolder.add(this.params, 'attenuationDistance', 0, 10).name('Clarity Distance').onChange(v => this.material.attenuationDistance = v);
 
         const lightFolder = this.gui.addFolder('Lighting');
         lightFolder.add(this.params, 'keyLightIntensity', 0, 10).onChange(v => this.keyLight.intensity = v);
