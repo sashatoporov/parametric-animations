@@ -29,8 +29,14 @@ export class RibbedSphere {
             numFins: 42,
             finOverlap: 1.5,
             twistAmount: 1.6,
+            
+            // Bio-organic Wave Properties
             breathingSpeed: 2.0,
             breathingAmount: 0.05,
+            bionicWaveAmount: 0.3,   // How deep the ripple goes into the fin
+            bionicWaveFreqY: 1.5,    // How many waves from top to bottom
+            bionicWaveSpeed: 4.0,    // Speed of the ripples flowing down
+            bionicWaveOffset: 12.0,  // Offset between each fin to create the flowing spiral
             
             color: '#cce6ff',
             emissive: '#0a1a3a',
@@ -39,16 +45,26 @@ export class RibbedSphere {
             clearcoat: 0.9,
             clearcoatRoughness: 0.15,
             bgColor: '#dda2eb',
-            keyLightIntensity: 2.0,     // NEW
-            fillLightIntensity: 2.5,    // NEW
-            fillLightColor: '#ffccff',  // NEW
-            rimLightIntensity: 4.0      // NEW
+            keyLightIntensity: 2.0,
+            fillLightIntensity: 2.5,
+            fillLightColor: '#ffccff',
+            rimLightIntensity: 4.0
         };
 
         this.instMesh = null;
         this.material = null;
         this.gui = null;
-        this.customUniforms = { uTime: { value: 0 }, uBreathAmount: { value: this.params.breathingAmount }, uBreathSpeed: { value: this.params.breathingSpeed } };
+        
+        // Pass these variables straight to the GPU
+        this.customUniforms = { 
+            uTime: { value: 0 }, 
+            uBreathAmount: { value: this.params.breathingAmount }, 
+            uBreathSpeed: { value: this.params.breathingSpeed },
+            uWaveAmount: { value: this.params.bionicWaveAmount },
+            uWaveFreqY: { value: this.params.bionicWaveFreqY },
+            uWaveSpeed: { value: this.params.bionicWaveSpeed },
+            uWaveOffset: { value: this.params.bionicWaveOffset }
+        };
 
         this.mouse = new THREE.Vector2();
         this.targetRotation = new THREE.Vector2();
@@ -126,13 +142,35 @@ export class RibbedSphere {
                 shader.uniforms.uTime = this.customUniforms.uTime;
                 shader.uniforms.uBreathSpeed = this.customUniforms.uBreathSpeed;
                 shader.uniforms.uBreathAmount = this.customUniforms.uBreathAmount;
-                shader.vertexShader = 'uniform float uTime;\nuniform float uBreathSpeed;\nuniform float uBreathAmount;\n' + shader.vertexShader;
+                shader.uniforms.uWaveAmount = this.customUniforms.uWaveAmount;
+                shader.uniforms.uWaveFreqY = this.customUniforms.uWaveFreqY;
+                shader.uniforms.uWaveSpeed = this.customUniforms.uWaveSpeed;
+                shader.uniforms.uWaveOffset = this.customUniforms.uWaveOffset;
+                
+                shader.vertexShader = `
+                    uniform float uTime;
+                    uniform float uBreathSpeed;
+                    uniform float uBreathAmount;
+                    uniform float uWaveAmount;
+                    uniform float uWaveFreqY;
+                    uniform float uWaveSpeed;
+                    uniform float uWaveOffset;
+                ` + shader.vertexShader;
+                
                 shader.vertexShader = shader.vertexShader.replace(
                     '#include <begin_vertex>',
                     `
                     vec3 transformed = vec3( position );
                     float breath = sin(uTime * uBreathSpeed + transformed.y * 0.5) * uBreathAmount;
-                    transformed += normal * breath;
+                    
+                    float angle = atan(instanceMatrix[3].z, instanceMatrix[3].x);
+                    float distFromCore = length(position.xz);
+                    float edgeWeight = smoothstep(0.0, 7.0, distFromCore);
+                    
+                    float medusaWave = sin((transformed.y * uWaveFreqY) - (uTime * uWaveSpeed) + (angle * uWaveOffset));
+                    float totalDisplacement = breath + (medusaWave * uWaveAmount * edgeWeight);
+                    
+                    transformed += normal * totalDisplacement;
                     `
                 );
             };
@@ -172,9 +210,14 @@ export class RibbedSphere {
         lightFolder.addColor(this.params, 'fillLightColor').onChange(v => this.fillLight.color.set(v));
         lightFolder.add(this.params, 'rimLightIntensity', 0, 10).onChange(v => this.rimLight.intensity = v);
 
-        const animFolder = this.gui.addFolder('Animation (Breathing)');
-        animFolder.add(this.params, 'breathingSpeed', 0.0, 10.0).onChange(v => this.customUniforms.uBreathSpeed.value = v);
-        animFolder.add(this.params, 'breathingAmount', 0.0, 0.5).onChange(v => this.customUniforms.uBreathAmount.value = v);
+        const animFolder = this.gui.addFolder('Bio-Organic Motions');
+        animFolder.add(this.params, 'breathingSpeed', 0.0, 10.0).name('Core Breath Speed').onChange(v => this.customUniforms.uBreathSpeed.value = v);
+        animFolder.add(this.params, 'breathingAmount', 0.0, 0.5).name('Core Breath Depth').onChange(v => this.customUniforms.uBreathAmount.value = v);
+        
+        animFolder.add(this.params, 'bionicWaveAmount', 0.0, 1.5).name('Medusa Ripple Depth').onChange(v => this.customUniforms.uWaveAmount.value = v);
+        animFolder.add(this.params, 'bionicWaveFreqY', 0.1, 5.0).name('Ripper Frequency (Y)').onChange(v => this.customUniforms.uWaveFreqY.value = v);
+        animFolder.add(this.params, 'bionicWaveSpeed', 0.0, 10.0).name('Ripple Travel Speed').onChange(v => this.customUniforms.uWaveSpeed.value = v);
+        animFolder.add(this.params, 'bionicWaveOffset', 0.0, 30.0).name('Spiral Twist Phase').onChange(v => this.customUniforms.uWaveOffset.value = v);
     }
 
     onWindowResize() {
